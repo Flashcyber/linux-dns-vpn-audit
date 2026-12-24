@@ -1,0 +1,67 @@
+name: Lint and Test DNS Audit Script
+
+# Triggers automatically on every push or pull request to the main branch
+on:
+  push:
+    branches: [ "main" ]
+  pull_request:
+    branches: [ "main" ]
+
+jobs:
+  verify-audit-script:
+    # Spin up a free Ubuntu Linux runner in GitHub's cloud
+    runs-on: ubuntu-latest
+
+    steps:
+      # Step 1: Download your repository files onto the cloud runner
+      - name: Checkout repository code
+        uses: actions/checkout@v4
+
+      # Step 2: Set up Python 3.11
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      # Step 3: Verify Python syntax (catches typos or indentation errors)
+      - name: Check Python syntax
+        run: |
+          python3 -m py_compile scripts/audit_dns.py
+
+      # Step 4: Run a self-contained functional test using simulated resolvectl data
+      - name: Test audit_dns.py parser and CSV report generation
+        run: |
+          python3 - << 'EOF'
+          import sys
+          from pathlib import Path
+          sys.path.insert(0, "scripts")
+          import audit_dns
+
+          sample_resolvectl = """
+          Link 2 (eno1)
+              Current Scopes: none
+                   Protocols: -DefaultRoute -LLMNR -mDNS -DNSOverTLS DNSSEC=no/unsupported
+
+          Link 4 (tailscale0)
+              Current Scopes: DNS
+                   Protocols: -DefaultRoute -LLMNR -mDNS -DNSOverTLS DNSSEC=no/unsupported
+          Current DNS Server: 100.100.100.100
+                  DNS Domain: ~ts.net
+
+          Link 6 (proton0)
+              Current Scopes: DNS
+                   Protocols: +DefaultRoute -LLMNR -mDNS -DNSOverTLS DNSSEC=no/unsupported
+          Current DNS Server: 10.2.0.1
+                  DNS Domain: ~.
+          """
+
+          links = audit_dns.parse_links(sample_resolvectl)
+          findings = audit_dns.evaluate_controls(links)
+          assert len(findings) == 3, f"Expected 3 control checks, got {len(findings)}"
+          assert all(f["status"] == "PASS" for f in findings), f"Expected all PASS, got {findings}"
+
+          out_csv = Path("test_report.csv")
+          audit_dns.write_csv_report(findings, out_csv)
+          assert out_csv.exists(), "CSV report was not generated!"
+          print("CI Test Passed: Parser, NIST control logic, and CSV export verified.")
+          EOF

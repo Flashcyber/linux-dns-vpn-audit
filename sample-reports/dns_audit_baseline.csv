@@ -1,0 +1,4 @@
+timestamp_utc,control_framework,check_name,status,evidence,remediation
+2026-12-24T02:55:40Z,NIST SP 800-53 SC-8,VPN Tunnel Catch-All DNS Routing,PASS,Interface=proton0; DefaultRoute=True; DNS=10.2.0.1; Domain=~.,Connect VPN client and verify +DefaultRoute and '~.' domain on VPN interface.
+2026-12-24T02:55:40Z,NIST SP 800-53 SC-7 / CIS Linux,Physical Interface Plaintext DNS Isolation,PASS,"Checked physical NICs: ['eno1', 'wlp4s0']; Unsealed NICs: None",Ensure physical NICs report 'Current Scopes: none' and '-DefaultRoute' while VPN is active.
+2026-12-24T02:55:40Z,NIST SP 800-53 AC-4,Mesh Overlay Split-DNS Non-Contention,PASS,Interface=tailscale0; DefaultRoute=False; DNS=100.100.100.100,Keep mesh overlay set to '-DefaultRoute' (do not enable Exit Node alongside commercial VPN).
